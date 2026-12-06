@@ -1,0 +1,16 @@
+{% load static %}<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}CriticalPoint{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/main.css' %}">
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="logo">CriticalPoint</a>
+    {% if user.is_authenticated %}<span>{{ user.username }}</span>
+    <form method="post" action="/accounts/logout/">{% csrf_token %}<button class="btn">Вийти</button></form>{% endif %}
+  </header>
+  <main class="container">{% block content %}{% endblock %}</main>
+</body>
+</html>

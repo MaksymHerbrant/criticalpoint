@@ -1,0 +1,5 @@
+Django>=5.1,<5.2
+dj-database-url>=2.2
+psycopg[binary]>=3.2
+jsonschema>=4.23
+python-dotenv>=1.0
