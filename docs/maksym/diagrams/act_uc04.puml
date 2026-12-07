@@ -1,0 +1,53 @@
+@startuml act_uc04
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F5F8FC
+skinparam ActivityBorderColor #3A6EA5
+title UC-04 «Запросити звіт тесту авто»
+
+|Споживач (механік / страховик / інспектор)|
+start
+:Відкрити форму запиту;
+:Ввести VIN, обсяг даних і мету;
+|CriticalPoint|
+:Створити DataRequest;
+if (Авто з таким VIN існує?) then (ні)
+  :Статус denied:\n«авто не знайдено»;
+  :Записати в аудит access_denied;
+  |Споживач (механік / страховик / інспектор)|
+  :Побачити відмову з причиною;
+  stop
+else (так)
+endif
+|CriticalPoint|
+switch (Роль споживача?)
+case (Інспектор)
+  :Законна підстава —\nзгода не потрібна;
+case (Механік / страховик)
+  if (Обсяг дозволений для ролі?) then (ні)
+    :Статус denied:\n«обсяг недоступний для ролі»;
+    :Записати в аудит access_denied;
+    |Споживач (механік / страховик / інспектор)|
+    :Побачити відмову з причиною;
+    stop
+  else (так)
+  endif
+  |CriticalPoint|
+  if (Є активна згода власника\nдля організації й обсягу?) then (ні)
+    :Статус denied:\n«немає згоди власника»;
+    :Записати в аудит access_denied;
+    |Споживач (механік / страховик / інспектор)|
+    :Побачити відмову з причиною;
+    stop
+  else (так)
+  endif
+endswitch
+|CriticalPoint|
+:Статус approved;
+:Записати в аудит data_request;
+:Сформувати дані за обсягом\n(інспектору — лише критичні точки,\nVIN замаскований);
+:Записати в аудит report_view;
+|Споживач (механік / страховик / інспектор)|
+:Переглянути отримані дані;
+stop
+@enduml

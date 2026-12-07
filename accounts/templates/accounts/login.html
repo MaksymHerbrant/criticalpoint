@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Вхід — CriticalPoint{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Вхід у CriticalPoint</h1>
+  {% if form.errors %}
+    <div class="alert alert-error" role="alert">Неправильний логін або пароль. Спробуйте ще раз.</div>
+  {% endif %}
+  <form method="post" action="{% url 'login' %}">
+    {% csrf_token %}
+    <div class="form-row">
+      <label for="id_username">Логін</label>
+      <input type="text" name="username" id="id_username" autocomplete="username" required autofocus
+             value="{{ form.username.value|default_if_none:'' }}">
+    </div>
+    <div class="form-row">
+      <label for="id_password">Пароль</label>
+      <input type="password" name="password" id="id_password" autocomplete="current-password" required>
+    </div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit" class="btn btn-primary">Увійти</button>
+  </form>
+</div>
+{% endblock %}

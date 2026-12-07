@@ -1,0 +1,44 @@
+@startuml act_uc02
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F5F8FC
+skinparam ActivityBorderColor #3A6EA5
+title UC-02 «Передати результати тесту»
+
+|Тестовий стенд|
+start
+:Провести діагностику авто\n(OBD-II, гальма, шини, підвіска);
+:Сформувати JSON-пакет\n(VIN, час, показники, коди DTC);
+:POST /api/v1/telemetry/\nз заголовком X-Station-Key;
+|CriticalPoint|
+if (Ключ станції дійсний?) then (ні)
+  :Записати в аудит\naccess_denied;
+  |Тестовий стенд|
+  :Отримати 401;
+  stop
+else (так)
+endif
+|CriticalPoint|
+:Перевірити якість даних\n(правила Q1–Q6);
+if (Є помилки якості?) then (так)
+  :Зберегти TestSession\nзі статусом rejected\nі списком помилок;
+  :Записати в аудит\nquality_reject;
+  |Тестовий стенд|
+  :Отримати 422\nзі списком помилок;
+  stop
+else (ні)
+endif
+|CriticalPoint|
+:Знайти або створити Vehicle за VIN;
+fork
+  :Зберегти показники\n(TelemetryReading);
+fork again
+  :Порівняти показники з порогами\nі розібрати коди DTC;
+  :Створити CriticalPoint\n(warning / critical);
+end fork
+:Зберегти TestSession\nзі статусом analyzed;
+:Записати в аудит\ntelemetry_upload;
+|Тестовий стенд|
+:Отримати 201\n(session_id, кількість критичних точок);
+stop
+@enduml
