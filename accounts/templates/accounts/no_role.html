@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Немає ролі — CriticalPoint{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Доступ ще не налаштовано</h1>
+  <div class="alert alert-error" role="alert">
+    Обліковому запису «{{ user.username }}» не призначено роль, тому доступ до даних закрито.
+    Зверніться до адміністратора системи.
+  </div>
+</div>
+{% endblock %}

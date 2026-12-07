@@ -1,0 +1,64 @@
+@startuml uc_diagram
+left to right direction
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #F5F8FC
+  BorderColor #3A6EA5
+}
+skinparam packageStyle rectangle
+
+actor "Власник авто" as Owner
+actor "Оператор тестової\nстанції" as Operator
+actor "Механік СТО" as Mechanic
+actor "Страховик" as Insurer
+actor "Інспектор\nконтролюючого органу" as Inspector
+actor "Data Governance\nадміністратор" as DG
+actor "Користувач" as User
+actor "Тестовий стенд /\nсимулятор OBD-II" as Stand <<система>>
+
+rectangle "CriticalPoint" {
+  usecase "UC-01\nУвійти в систему" as UC01
+  usecase "UC-02\nПередати результати тесту" as UC02
+  usecase "UC-03\nПереглянути звіт тесту\nсвого авто" as UC03
+  usecase "UC-04\nЗапросити звіт тесту авто" as UC04
+  usecase "UC-05\nНадати або відкликати згоду" as UC05
+  usecase "UC-06\nПереглянути журнал аудиту" as UC06
+  usecase "UC-07\nЗастосувати політику\nзберігання" as UC07
+
+  usecase "Перевірити якість даних" as QC
+  usecase "Виявити критичні точки" as CP
+  usecase "Перевірити права\nі згоду власника" as ACL
+  usecase "Записати подію\nв журнал аудиту" as AUD
+}
+
+
+User --> UC01
+Owner -up-|> User
+Operator -up-|> User
+Mechanic -up-|> User
+Insurer -up-|> User
+Inspector -up-|> User
+DG -up-|> User
+
+Stand --> UC02
+Operator --> UC02
+Owner --> UC03
+Owner --> UC05
+Mechanic --> UC04
+Insurer --> UC04
+Inspector --> UC04
+DG --> UC06
+DG --> UC07
+
+UC02 ..> QC : <<include>>
+UC02 ..> CP : <<include>>
+UC04 ..> ACL : <<include>>
+UC02 ..> AUD : <<include>>
+UC03 ..> AUD : <<include>>
+UC04 ..> AUD : <<include>>
+UC05 ..> AUD : <<include>>
+UC07 ..> AUD : <<include>>
+UC01 ..> AUD : <<include>>
+@enduml
