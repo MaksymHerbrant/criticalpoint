@@ -1,0 +1,129 @@
+@startuml seq_exchange_request
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam ParticipantBackgroundColor #F5F8FC
+skinparam ParticipantBorderColor #3A6EA5
+skinparam ActorBackgroundColor #F5F8FC
+skinparam ActorBorderColor #3A6EA5
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #E09B00
+
+title Sequence Diagram №2 (KAN-27): Запит СТО з перевіркою прав і згоди (UC-04)
+
+actor "Механік СТО\n(service_mechanic)" as Mech
+participant "exchange/views.py\n(/exchange/request/,\n/exchange/view/<id>/)" as Views
+participant "core/permissions.py\n(@role_required,\nmask_vin)" as Perms
+participant "exchange/policy.py\n(can_access)" as Policy
+database "PostgreSQL / SQLite\n(core/models.py)" as DB
+participant "core/audit.py\n(log_event)" as Audit
+
+== Етап 1. Подання запиту на дані ==
+
+Mech -> Views : POST /exchange/request/\n(vin, scope="full_history", purpose)
+activate Views
+
+Views -> Perms : role_required(MECHANIC, INSURER, INSPECTOR)
+activate Perms
+Perms --> Views : роль підтверджено (service_mechanic)
+deactivate Perms
+
+Views -> DB : Vehicle.objects.filter(vin=vin).first()
+activate DB
+DB --> Views : vehicle (або None)
+deactivate DB
+
+Views -> Policy : can_access(user, vehicle, scope="full_history")
+activate Policy
+
+alt Авто не знайдено або anonymized=True
+  Policy --> Views : (False, "Авто з таким VIN не знайдено.")
+else Авто існує
+  Policy -> DB : Consent.objects.filter(\n  vehicle=vehicle, grantee=org,\n  scope="full_history",\n  revoked_at=None, expires_at>now)
+  activate DB
+  DB --> Policy : активна згода (True / False)
+  deactivate DB
+
+  alt Активна згода є
+    Policy --> Views : (True, "Дозволено за активною згодою власника.")
+  else Згода відсутня / відкликана / прострочена
+    Policy --> Views : (False, "Немає активної згоди власника: ...")
+  end
+end
+deactivate Policy
+
+alt allowed == True
+  Views -> DB : DataRequest.objects.create(\n  status="approved", vehicle=vehicle, ...)
+  activate DB
+  DB --> Views : data_request (#id)
+  deactivate DB
+
+  Views -> Audit : log_event(DATA_REQUEST, SUCCESS,\n  object_id=id, details={vin: mask_vin(vin), scope})
+  activate Audit
+  Audit -> DB : INSERT AuditEvent
+  deactivate Audit
+
+  Views --> Mech : 302 Redirect -> /exchange/requests/\n(статус «Дозволено»)
+else allowed == False
+  Views -> DB : DataRequest.objects.create(\n  status="denied", denial_reason=reason, ...)
+  activate DB
+  DB --> Views : data_request (#id)
+  deactivate DB
+
+  Views -> Audit : log_event(ACCESS_DENIED, DENIED,\n  object_id=id, details={vin: mask_vin(vin), reason})
+  activate Audit
+  Audit -> DB : INSERT AuditEvent
+  deactivate Audit
+
+  Views --> Mech : 302 Redirect -> /exchange/requests/\n(статус «Відхилено» + причина)
+end
+deactivate Views
+
+== Етап 2. Відкриття даних із повторною перевіркою згоди ==
+
+Mech -> Views : GET /exchange/view/<id>/
+activate Views
+
+Views -> DB : SELECT DataRequest + Vehicle
+activate DB
+DB --> Views : data_request
+deactivate DB
+
+note right of Views
+  Перевірка власника запиту:
+  data_request.requester_id == request.user.id
+  (чужий запит -> 403 + access_denied)
+end note
+
+Views -> Policy : can_access(user, vehicle, data_request.scope)
+activate Policy
+Policy -> DB : Повторна перевірка активної згоди Consent
+activate DB
+DB --> Policy : актуальний стан згоди
+deactivate DB
+Policy --> Views : (allowed, reason)
+deactivate Policy
+
+alt Згода все ще активна (allowed == True)
+  Views -> DB : SELECT TestSession, CriticalPoint, TelemetryReading\n(без персональних даних власника)
+  activate DB
+  DB --> Views : історія тестів + телеметрія
+  deactivate DB
+
+  Views -> Audit : log_event(REPORT_VIEW, SUCCESS,\n  object_id=id, details={vin: mask_vin(vin), role})
+  activate Audit
+  Audit -> DB : INSERT AuditEvent
+  deactivate Audit
+
+  Views --> Mech : 200 OK (view_mechanic.html:\nісторія тестів, критичні точки, телеметрія)
+else Згоду відкликано або прострочено (allowed == False)
+  Views -> Audit : log_event(ACCESS_DENIED, DENIED,\n  object_id=id, details={vin: mask_vin(vin), reason})
+  activate Audit
+  Audit -> DB : INSERT AuditEvent
+  deactivate Audit
+
+  Views --> Mech : 403 Forbidden (access_revoked.html:\n«Власник відкликав згоду. Дані більше недоступні.»)
+end
+deactivate Views
+
+@enduml

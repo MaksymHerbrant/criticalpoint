@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Дані авто {{ vehicle_vin }} — CriticalPoint{% endblock %}
+{% block content %}
+<a class="backlink" href="{% url 'exchange:request_list' %}">← Мої запити</a>
+
+<header class="card report-head{% if sessions and sessions.0.verdict %} verdict-{{ sessions.0.verdict.key }}{% endif %}">
+  <div class="report-id">
+    <h1>Історія тестів і телеметрія</h1>
+    <p class="report-car">{{ vehicle_make }} {{ vehicle_model }}, {{ vehicle_year }}</p>
+    <span class="vin-plate vin-plate-large"><span class="vin-plate-text">{{ vehicle_vin }}</span></span>
+  </div>
+
+  {% if sessions and sessions.0.verdict %}
+    <div class="verdict" role="status">
+      <span class="badge{% if sessions.0.verdict.badge %} badge-{{ sessions.0.verdict.badge }}{% endif %} verdict-badge">{{ sessions.0.verdict.title }}</span>
+      <p class="verdict-text">{{ sessions.0.verdict.text }}</p>
+      {% if sessions.0.session.status == "analyzed" %}
+        <p class="verdict-counts">
+          <span><strong>{{ sessions.0.verdict.critical_count }}</strong> критичних</span>
+          <span><strong>{{ sessions.0.verdict.warning_count }}</strong> попереджень</span>
+        </p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <dl class="meta report-meta">
+    <div><dt>Запит</dt><dd>№{{ data_request.pk }}</dd></div>
+    <div><dt>Обсяг доступу</dt><dd>{{ data_request.get_scope_display }}</dd></div>
+    <div><dt>Підстава</dt><dd>{% if consent %}Згода власника до {{ consent.expires_at|date:"j E Y" }}{% else %}Активна згода власника{% endif %}</dd></div>
+    <div><dt>Мета запиту</dt><dd>{{ data_request.purpose }}</dd></div>
+  </dl>
+</header>
+
+{% if sessions %}
+  {% for entry in sessions %}
+    <section class="section" aria-labelledby="session-title-{{ entry.session.pk }}">
+      <div class="section-head">
+        <h2 id="session-title-{{ entry.session.pk }}">Тест №{{ entry.session.pk }} — {{ entry.session.started_at|date:"j E Y, H:i" }}</h2>
+        <span class="badge{% if entry.verdict.badge %} badge-{{ entry.verdict.badge }}{% endif %}">{{ entry.verdict.title }}</span>
+      </div>
+
+      <div class="card">
+        <dl class="meta">
+          <div><dt>Тестова станція</dt><dd>{{ entry.session.station.name }}</dd></div>
+          <div><dt>Статус обробки</dt><dd>{{ entry.session.get_status_display }}</dd></div>
+          <div><dt>Критичних / попереджень</dt><dd>{{ entry.verdict.critical_count }} / {{ entry.verdict.warning_count }}</dd></div>
+          <div><dt>Коди DTC</dt><dd>{% if entry.session.dtc_codes %}{{ entry.session.dtc_codes|join:", " }}{% else %}Немає{% endif %}</dd></div>
+        </dl>
+
+        {% if entry.session.status == "rejected" %}
+          <div class="alert alert-error section">
+            <strong>Помилки якості даних:</strong>
+            {% if entry.session.quality_errors %}
+              <ul>
+                {% for err in entry.session.quality_errors %}<li>{{ err }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+          </div>
+        {% else %}
+          <h3 class="section">Критичні точки</h3>
+          {% if entry.critical_points %}
+            <table class="table-data">
+              <thead>
+                <tr>
+                  <th scope="col">Рівень</th>
+                  <th scope="col">Вузол</th>
+                  <th scope="col">Показник</th>
+                  <th scope="col" class="num">Значення</th>
+                  <th scope="col">Поріг</th>
+                  <th scope="col">Опис</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for cp in entry.critical_points %}
+                  <tr>
+                    <td><span class="badge badge-{{ cp.severity }}">{{ cp.severity_display }}</span></td>
+                    <td>{{ cp.component }}</td>
+                    <td>{{ cp.label }}{% if cp.position_label %}, {{ cp.position_label }}{% endif %}</td>
+                    <td class="num">{% if cp.value is not None %}{{ cp.value }}{% else %}—{% endif %}</td>
+                    <td class="nowrap">{{ cp.threshold }}</td>
+                    <td>{{ cp.description }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <p class="muted">Критичних точок не виявлено.</p>
+          {% endif %}
+
+          <details class="card readings-details"{% if forloop.first %} open{% endif %}>
+            <summary>Показники датчиків (сира телеметрія: {{ entry.readings|length }})</summary>
+            {% if entry.readings %}
+              <table class="table-data">
+                <thead>
+                  <tr>
+                    <th scope="col">Показник</th>
+                    <th scope="col">Параметр</th>
+                    <th scope="col">Позиція</th>
+                    <th scope="col" class="num">Значення</th>
+                    <th scope="col">Час вимірювання</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for r in entry.readings %}
+                    <tr>
+                      <td>{{ r.label }}</td>
+                      <td><code>{{ r.parameter }}</code></td>
+                      <td>{% if r.position %}{{ r.position }} ({{ r.position_label }}){% else %}—{% endif %}</td>
+                      <td class="num">{{ r.value }} {{ r.unit }}</td>
+                      <td class="nowrap">{{ r.recorded_at|date:"d.m.Y H:i:s" }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            {% else %}
+              <div class="card"><p class="muted">Сирі показники датчиків відсутні (можливо, видалені згідно з політикою зберігання).</p></div>
+            {% endif %}
+          </details>
+        {% endif %}
+      </div>
+    </section>
+  {% endfor %}
+{% else %}
+  <div class="section empty">
+    <p>Для цього автомобіля ще не проведено жодного діагностичного тесту.</p>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Підсумок звіту {{ vehicle_vin }} — CriticalPoint{% endblock %}
+{% block content %}
+<a class="backlink" href="{% url 'exchange:request_list' %}">← Мої запити</a>
+
+<header class="card report-head{% if verdict %} verdict-{{ verdict.key }}{% endif %}">
+  <div class="report-id">
+    <h1>Підсумок останнього звіту</h1>
+    <p class="report-car">{{ vehicle_make }} {{ vehicle_model }}, {{ vehicle_year }}</p>
+    <span class="vin-plate vin-plate-large"><span class="vin-plate-text">{{ vehicle_vin }}</span></span>
+  </div>
+
+  {% if verdict %}
+    <div class="verdict" role="status">
+      <span class="badge{% if verdict.badge %} badge-{{ verdict.badge }}{% endif %} verdict-badge">{{ verdict.title }}</span>
+      <p class="verdict-text">{{ verdict.text }}</p>
+      {% if session.status == "analyzed" %}
+        <p class="verdict-counts">
+          <span><strong>{{ verdict.critical_count }}</strong> критичних</span>
+          <span><strong>{{ verdict.warning_count }}</strong> попереджень</span>
+        </p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <dl class="meta report-meta">
+    <div><dt>Запит</dt><dd>№{{ data_request.pk }}</dd></div>
+    <div><dt>Підстава</dt><dd>{% if consent %}Згода власника: підсумок звіту (до {{ consent.expires_at|date:"j E Y" }}){% else %}Активна згода власника{% endif %}</dd></div>
+    {% if session %}
+      <div><dt>Дата останнього тесту</dt><dd>{{ session.started_at|date:"j E Y, H:i" }}</dd></div>
+      <div><dt>Тестова станція</dt><dd>{{ session.station.name }}</dd></div>
+    {% endif %}
+  </dl>
+</header>
+
+<section class="section" aria-labelledby="summary-cp-title">
+  <h2 id="summary-cp-title">Критичні точки останнього тесту</h2>
+  {% if not session %}
+    <div class="empty"><p>Для цього автомобіля ще немає діагностичних тестів.</p></div>
+  {% elif session.status == "rejected" %}
+    <div class="alert alert-warning">Останній пакет даних відхилено під час перевірки якості.</div>
+  {% elif critical_points %}
+    <div class="card table-card">
+      <table class="table-data">
+        <thead>
+          <tr>
+            <th scope="col">Рівень</th>
+            <th scope="col">Вузол</th>
+            <th scope="col">Що перевіряли</th>
+            <th scope="col" class="num">Значення</th>
+            <th scope="col">Поріг</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cp in critical_points %}
+            <tr>
+              <td><span class="badge badge-{{ cp.severity }}">{{ cp.severity_display }}</span></td>
+              <td>{{ cp.component }}</td>
+              <td>{{ cp.label }}{% if cp.position_label %}, {{ cp.position_label }}{% endif %}</td>
+              <td class="num">{% if cp.value is not None %}{{ cp.value }}{% else %}—{% endif %}</td>
+              <td class="nowrap">{{ cp.threshold }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty"><p>Критичних точок не виявлено. Усі перевірені показники в нормі.</p></div>
+  {% endif %}
+</section>
+
+<div class="section alert alert-info">
+  Відповідно до принципу мінімізації даних, сира телеметрія датчиків та персональні дані власника не передаються в обсязі «Підсумок звіту».
+</div>
+{% endblock %}

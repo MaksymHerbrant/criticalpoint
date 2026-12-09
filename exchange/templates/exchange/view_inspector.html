@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Критичні точки: {{ masked_vin }} — CriticalPoint{% endblock %}
+{% block content %}
+<a class="backlink" href="{% url 'exchange:request_list' %}">← Мої запити</a>
+
+<header class="card report-head{% if verdict %} verdict-{{ verdict.key }}{% endif %}">
+  <div class="report-id">
+    <h1>Критичні точки техконтролю</h1>
+    <p class="muted">Дані обмежено відповідно до законної підстави. Персональні дані власника та сира телеметрія приховані.</p>
+    <span class="vin-plate vin-plate-large"><span class="vin-plate-text">{{ masked_vin }}</span></span>
+  </div>
+
+  {% if verdict %}
+    <div class="verdict" role="status">
+      <span class="badge{% if verdict.badge %} badge-{{ verdict.badge }}{% endif %} verdict-badge">{{ verdict.title }}</span>
+      <p class="verdict-text">{{ verdict.text }}</p>
+      <p class="verdict-counts">
+        <span><strong>{{ verdict.critical_count }}</strong> критичних</span>
+        <span><strong>{{ verdict.warning_count }}</strong> попереджень</span>
+      </p>
+    </div>
+  {% endif %}
+
+  <dl class="meta report-meta">
+    <div><dt>Запит</dt><dd>№{{ request_pk }}</dd></div>
+    <div><dt>Підстава</dt><dd>{{ legal_basis }}</dd></div>
+    <div><dt>Мета</dt><dd>{{ request_purpose }}</dd></div>
+    {% if session_started_at %}
+      <div><dt>Дата останнього тесту</dt><dd>{{ session_started_at|date:"j E Y, H:i" }}</dd></div>
+    {% endif %}
+  </dl>
+</header>
+
+<section class="section" aria-labelledby="inspector-cp-title">
+  <h2 id="inspector-cp-title">Виявлені критичні точки</h2>
+  {% if not has_session %}
+    <div class="empty"><p>Для цього автомобіля ще немає діагностичних тестів.</p></div>
+  {% elif critical_points %}
+    <div class="card table-card">
+      <table class="table-data">
+        <thead>
+          <tr>
+            <th scope="col">Рівень</th>
+            <th scope="col">Вузол</th>
+            <th scope="col">Показник / Код</th>
+            <th scope="col" class="num">Значення</th>
+            <th scope="col">Поріг</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cp in critical_points %}
+            <tr>
+              <td><span class="badge badge-{{ cp.severity }}">{{ cp.severity_display }}</span></td>
+              <td>{{ cp.component }}</td>
+              <td>{{ cp.label }}{% if cp.position_label %}, {{ cp.position_label }}{% endif %}</td>
+              <td class="num">{% if cp.value is not None %}{{ cp.value }}{% else %}—{% endif %}</td>
+              <td class="nowrap">{{ cp.threshold }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty"><p>Критичних точок за результатами останньої перевірки не виявлено.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

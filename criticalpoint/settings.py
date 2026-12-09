@@ -23,6 +23,8 @@ INSTALLED_APPS = [
     "accounts",
     "telemetry",
     "garage",
+    "exchange",
+    "governance",
 ]
 
 MIDDLEWARE = [
@@ -55,11 +57,13 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "criticalpoint.wsgi.application"
 
+_DATABASE_URL = os.getenv("DATABASE_URL", "")
+
 DATABASES = {
     "default": dj_database_url.config(
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
         conn_max_age=600,
-        ssl_require=bool(os.getenv("DATABASE_URL")),
+        ssl_require=_DATABASE_URL.startswith(("postgres://", "postgresql://")),
     )
 }
 

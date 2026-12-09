@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Журнал аудиту — CriticalPoint{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Журнал аудиту</h1>
+    <p class="muted">Незмінний перелік подій безпеки, обміну даними, перевірки якості та політики зберігання.</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn" href="{% url 'governance:audit_list' %}?{% if base_query %}{{ base_query }}&amp;{% endif %}export=csv">Експорт CSV</a>
+  </div>
+</div>
+
+<section class="card" aria-labelledby="filters-title">
+  <h2 id="filters-title">Фільтри</h2>
+  <form method="get" action="{% url 'governance:audit_list' %}">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
+      <div class="form-row" style="margin-bottom: 0;">
+        <label for="id_action">Дія</label>
+        <select id="id_action" name="action">
+          <option value="">Усі дії</option>
+          {% for value, label in action_choices %}
+            <option value="{{ value }}"{% if filters.action == value %} selected{% endif %}>{{ label }} ({{ value }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-row" style="margin-bottom: 0;">
+        <label for="id_result">Результат</label>
+        <select id="id_result" name="result">
+          <option value="">Усі результати</option>
+          {% for value, label in result_choices %}
+            <option value="{{ value }}"{% if filters.result == value %} selected{% endif %}>{{ label }} ({{ value }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-row" style="margin-bottom: 0;">
+        <label for="id_actor">Користувач / Станція</label>
+        <input id="id_actor" type="text" name="actor" value="{{ filters.actor }}" placeholder="Наприклад, mechanic1">
+      </div>
+
+      <div class="form-row" style="margin-bottom: 0;">
+        <label for="id_date_from">Дата від</label>
+        <input id="id_date_from" type="date" name="date_from" value="{{ filters.date_from }}">
+      </div>
+
+      <div class="form-row" style="margin-bottom: 0;">
+        <label for="id_date_to">Дата до</label>
+        <input id="id_date_to" type="date" name="date_to" value="{{ filters.date_to }}">
+      </div>
+    </div>
+
+    <div class="actions" style="margin-top: 16px;">
+      <button type="submit" class="btn btn-primary">Застосувати</button>
+      <a class="btn" href="{% url 'governance:audit_list' %}">Скинути</a>
+      <a class="btn" href="{% url 'governance:audit_list' %}?{% if base_query %}{{ base_query }}&amp;{% endif %}export=csv">Експорт CSV</a>
+      <span class="muted small" style="margin-left: auto;">Знайдено подій: <strong>{{ total_count }}</strong></span>
+    </div>
+  </form>
+</section>
+
+<section class="section" aria-labelledby="audit-table-title">
+  <h2 id="audit-table-title" class="visually-hidden">Події журналу аудиту</h2>
+
+  {% if page_obj.object_list %}
+    <div class="card table-card">
+      <table class="table-data">
+        <thead>
+          <tr>
+            <th scope="col">Час</th>
+            <th scope="col">Користувач</th>
+            <th scope="col">Роль</th>
+            <th scope="col">Дія</th>
+            <th scope="col">Об'єкт</th>
+            <th scope="col">Результат</th>
+            <th scope="col">Деталі</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in page_obj %}
+            <tr>
+              <td class="nowrap">{{ ev.timestamp|date:"d.m.Y H:i:s" }}</td>
+              <td>{{ ev.actor_label|default:"—" }}</td>
+              <td class="nowrap">{{ ev.actor_role|default:"—" }}</td>
+              <td>
+                <strong>{{ ev.get_action_display }}</strong><br>
+                <span class="muted small"><code>{{ ev.action }}</code></span>
+              </td>
+              <td class="nowrap">
+                {% if ev.object_type or ev.object_id %}
+                  <code>{{ ev.object_type }}{% if ev.object_id %}:{{ ev.object_id }}{% endif %}</code>
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td>
+                {% if ev.result == "success" %}
+                  <span class="badge badge-ok">{{ ev.get_result_display }}</span>
+                {% elif ev.result == "denied" %}
+                  <span class="badge badge-critical">{{ ev.get_result_display }}</span>
+                {% else %}
+                  <span class="badge badge-warning">{{ ev.get_result_display }}</span>
+                {% endif %}
+              </td>
+              <td class="small"><code>{{ ev.details_text }}</code></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+      <nav class="actions section" aria-label="Навігація по сторінках">
+        {% if page_obj.has_previous %}
+          <a class="btn btn-small" href="?{% if base_query %}{{ base_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">← Попередня</a>
+        {% endif %}
+        <span class="muted small">Сторінка {{ page_obj.number }} з {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+          <a class="btn btn-small" href="?{% if base_query %}{{ base_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Наступна →</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="empty">
+      <p>За вибраними фільтрами подій у журналі аудиту не знайдено.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

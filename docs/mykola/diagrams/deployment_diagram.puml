@@ -1,0 +1,50 @@
+@startuml deployment_diagram
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam NodeBackgroundColor #F5F8FC
+skinparam NodeBorderColor #3A6EA5
+skinparam ArtifactBackgroundColor #FFFFFF
+skinparam ArtifactBorderColor #3A6EA5
+skinparam DatabaseBackgroundColor #E6EFF9
+skinparam DatabaseBorderColor #0057B8
+
+title Deployment Diagram (KAN-28): Схема розгортання CriticalPoint
+
+node "Робоче місце користувача\n(Власник / СТО / Страхова / Інспектор / DG-адмін)" as ClientNode {
+  artifact "Веб-браузер\n(Chrome / Firefox / Edge)\nHTML5, CSS3, Chart.js" as BrowserArt
+}
+
+node "Тестова станція\n(«ТехТест Львів»)" as StationNode {
+  artifact "Тестовий стенд / симулятор OBD-II\n(manage.py simulate_test або HTTP-клієнт)" as StandArt
+}
+
+node "Сервер застосунку CriticalPoint\n(Python 3.12 + Django 5.1)" as AppServer {
+  artifact "Django Web Application\n(criticalpoint.wsgi / runserver)\naccounts | telemetry | garage |\nexchange | governance | core" as DjangoApp
+  artifact "Статичні ресурси\n(static/css/main.css, шрифти,\nchart.umd.min.js)" as StaticFiles
+  artifact "Планувальник завдань (CLI / Cron)\npython manage.py apply_retention" as RetentionJob
+  artifact "Конфігурація (.env)\nDATABASE_URL, DJANGO_SECRET_KEY\n(поза Git)" as EnvFile
+}
+
+cloud "Supabase Cloud (Managed PostgreSQL)" as SupabaseCloud {
+  node "Session Pooler\n(*.pooler.supabase.com:5432)" as Pooler {
+    database "PostgreSQL 15+\nБаза даних CriticalPoint" as PostgresDB
+  }
+}
+
+node "Локальне середовище розробки\n(опційно без DATABASE_URL)" as LocalDev {
+  database "SQLite 3\n(db.sqlite3)" as SqliteDB
+}
+
+BrowserArt --> DjangoApp : HTTPS / HTTP\n(порт 443 / 8000)\nDjango Session Auth
+StandArt --> DjangoApp : HTTPS POST /api/v1/telemetry/\nзаголовок X-Station-Key
+
+DjangoApp ..> StaticFiles : обслуговування UI
+DjangoApp ..> EnvFile : python-dotenv
+RetentionJob ..> EnvFile : python-dotenv
+
+DjangoApp --> Pooler : PostgreSQL over TLS\n(psycopg[binary], ssl_require=True,\nconn_max_age=600)
+RetentionJob --> Pooler : PostgreSQL over TLS\n(щоденне очищення й анонімізація)
+
+DjangoApp ..> SqliteDB : локальна розробка\n(fallback без DATABASE_URL)
+
+@enduml

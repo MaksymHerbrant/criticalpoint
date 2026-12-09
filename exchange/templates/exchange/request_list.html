@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Мої запити — CriticalPoint{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Мої запити</h1>
+    <p class="muted">Історія ваших запитів на доступ до діагностичних даних автомобілів.</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn btn-primary" href="{% url 'exchange:request_create' %}">Новий запит</a>
+  </div>
+</div>
+
+{% if requests_list %}
+  <div class="card table-card">
+    <table class="table-data">
+      <thead>
+        <tr>
+          <th scope="col">№</th>
+          <th scope="col">Дата</th>
+          <th scope="col">VIN</th>
+          <th scope="col">Обсяг</th>
+          <th scope="col">Мета</th>
+          <th scope="col">Рішення</th>
+          <th scope="col">Причина відмови</th>
+          <th scope="col">Дія</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in requests_list %}
+          <tr>
+            <td class="nowrap">#{{ item.pk }}</td>
+            <td class="nowrap">{{ item.created_at|date:"d.m.Y H:i" }}</td>
+            <td class="nowrap"><code>{{ item.display_vin }}</code></td>
+            <td>{{ item.get_scope_display }}</td>
+            <td>{{ item.purpose }}</td>
+            <td>
+              {% if item.status == "approved" %}
+                <span class="badge badge-ok">{{ item.get_status_display }}</span>
+              {% else %}
+                <span class="badge badge-critical">{{ item.get_status_display }}</span>
+              {% endif %}
+            </td>
+            <td>{{ item.denial_reason|default:"—" }}</td>
+            <td class="nowrap">
+              {% if item.status == "approved" %}
+                <a class="btn btn-small btn-primary" href="{% url 'exchange:request_view' item.pk %}">Переглянути дані</a>
+              {% else %}
+                <span class="muted small">Недоступно</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="empty">
+    <p>Ви ще не подавали жодного запиту на отримання даних.</p>
+    <p><a class="btn btn-primary" href="{% url 'exchange:request_create' %}">Подати перший запит</a></p>
+  </div>
+{% endif %}
+{% endblock %}

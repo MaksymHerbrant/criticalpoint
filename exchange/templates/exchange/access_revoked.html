@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Доступ до даних припинено — CriticalPoint{% endblock %}
+{% block content %}
+<a class="backlink" href="{% url 'exchange:request_list' %}">← Мої запити</a>
+
+<section class="card" aria-labelledby="revoked-title">
+  <h1 id="revoked-title">Доступ до даних припинено</h1>
+
+  <div class="alert alert-error" role="alert">
+    {% if revoked %}
+      <p><strong>Власник відкликав згоду. Дані більше недоступні.</strong></p>
+    {% else %}
+      <p><strong>Дані більше недоступні.</strong></p>
+    {% endif %}
+    <p>{{ reason }}</p>
+  </div>
+
+  <p class="muted">
+    Запит №{{ request_pk }} (VIN: <code>{{ display_vin }}</code>) пройшов повторну перевірку прав і згоди при відкритті.
+    Подію відмови зафіксовано в журналі аудиту.
+  </p>
+
+  <div class="actions section">
+    <a class="btn btn-primary" href="{% url 'exchange:request_list' %}">Повернутися до моїх запитів</a>
+    <a class="btn" href="{% url 'exchange:request_create' %}">Створити новий запит</a>
+  </div>
+</section>
+{% endblock %}

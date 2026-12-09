@@ -1,0 +1,148 @@
+@startuml er_model
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam EntityBackgroundColor #F5F8FC
+skinparam EntityBorderColor #3A6EA5
+skinparam ArrowColor #1C2733
+hide circle
+
+title ER-модель бази даних CriticalPoint (KAN-29, строго з core/models.py)
+
+entity "auth_user (User)" as User {
+  * **id** : BIGINT <<PK>>
+  --
+  * username : VARCHAR(150) <<UK>>
+  * password : VARCHAR(128) [PBKDF2]
+  first_name : VARCHAR(150)
+  last_name : VARCHAR(150)
+  email : VARCHAR(254)
+  is_active : BOOLEAN
+}
+
+entity "core_organization (Organization)" as Organization {
+  * **id** : BIGINT <<PK>>
+  --
+  * name : VARCHAR(200)
+  * kind : VARCHAR(20) [test_station|service|insurer|regulator]
+  api_key : VARCHAR(64) <<UK, NULL>>
+}
+
+entity "core_profile (Profile)" as Profile {
+  * **id** : BIGINT <<PK>>
+  --
+  * user_id : BIGINT <<FK, UK>> [CASCADE]
+  * role : VARCHAR(20) [owner|station_operator|service_mechanic|insurer|inspector|dg_admin]
+  organization_id : BIGINT <<FK, NULL>> [SET_NULL]
+}
+
+entity "core_vehicle (Vehicle)" as Vehicle {
+  * **id** : BIGINT <<PK>>
+  --
+  * vin : VARCHAR(64) <<UK>> [17 симв. або SHA-256]
+  owner_id : BIGINT <<FK, NULL>> [SET_NULL]
+  * make : VARCHAR(50)
+  * model : VARCHAR(50)
+  * year : SMALLINT
+  * anonymized : BOOLEAN [default=False]
+}
+
+entity "core_testsession (TestSession)" as TestSession {
+  * **id** : BIGINT <<PK>>
+  --
+  * vehicle_id : BIGINT <<FK>> [CASCADE]
+  * station_id : BIGINT <<FK>> [PROTECT]
+  operator_id : BIGINT <<FK, NULL>> [SET_NULL]
+  * started_at : TIMESTAMPTZ
+  * received_at : TIMESTAMPTZ
+  * status : VARCHAR(10) [rejected|analyzed]
+  * quality_errors : JSONB
+  * dtc_codes : JSONB
+  * classification : VARCHAR(20) [default='confidential']
+}
+
+entity "core_telemetryreading (TelemetryReading)" as TelemetryReading {
+  * **id** : BIGINT <<PK>>
+  --
+  * session_id : BIGINT <<FK>> [CASCADE]
+  * parameter : VARCHAR(40)
+  position : VARCHAR(4) [FL|FR|RL|RR|""]
+  * value : DOUBLE PRECISION
+  * unit : VARCHAR(10)
+  * recorded_at : TIMESTAMPTZ
+}
+
+entity "core_criticalpoint (CriticalPoint)" as CriticalPoint {
+  * **id** : BIGINT <<PK>>
+  --
+  * session_id : BIGINT <<FK>> [CASCADE]
+  * component : VARCHAR(50)
+  * parameter : VARCHAR(40)
+  position : VARCHAR(4)
+  value : DOUBLE PRECISION <<NULL>>
+  * threshold : VARCHAR(50)
+  * severity : VARCHAR(10) [warning|critical]
+  * description : TEXT
+}
+
+entity "core_consent (Consent)" as Consent {
+  * **id** : BIGINT <<PK>>
+  --
+  * vehicle_id : BIGINT <<FK>> [CASCADE]
+  * grantee_id : BIGINT <<FK>> [CASCADE]
+  * scope : VARCHAR(20) [report_summary|full_history]
+  * purpose : VARCHAR(200)
+  * granted_at : TIMESTAMPTZ
+  * expires_at : TIMESTAMPTZ
+  revoked_at : TIMESTAMPTZ <<NULL>>
+}
+
+entity "core_datarequest (DataRequest)" as DataRequest {
+  * **id** : BIGINT <<PK>>
+  --
+  * requester_id : BIGINT <<FK>> [CASCADE]
+  organization_id : BIGINT <<FK, NULL>> [SET_NULL]
+  * vin_requested : VARCHAR(17)
+  vehicle_id : BIGINT <<FK, NULL>> [SET_NULL]
+  * scope : VARCHAR(20) [report_summary|full_history]
+  * purpose : VARCHAR(200)
+  * status : VARCHAR(10) [approved|denied]
+  denial_reason : VARCHAR(200)
+  * created_at : TIMESTAMPTZ
+}
+
+entity "core_auditevent (AuditEvent)" as AuditEvent {
+  * **id** : BIGINT <<PK>>
+  --
+  * timestamp : TIMESTAMPTZ <<IDX>>
+  actor_id : BIGINT <<FK, NULL>> [SET_NULL]
+  actor_label : VARCHAR(150)
+  actor_role : VARCHAR(20)
+  * action : VARCHAR(20) [login|telemetry_upload|data_request|access_denied|...]
+  object_type : VARCHAR(30)
+  object_id : VARCHAR(40)
+  * result : VARCHAR(10) [success|denied|error]
+  * details : JSONB
+}
+
+' Зв'язки
+User ||--o| Profile : "1:1 профіль"
+Organization |o--o{ Profile : "належить до"
+User |o--o{ Vehicle : "володіє (owner)"
+
+Vehicle ||--o{ TestSession : "тести авто"
+Organization ||--o{ TestSession : "станція (PROTECT)"
+User |o--o{ TestSession : "оператор"
+
+TestSession ||--o{ TelemetryReading : "показники (365 дн.)"
+TestSession ||--o{ CriticalPoint : "критичні точки"
+
+Vehicle ||--o{ Consent : "згоди на авто"
+Organization ||--o{ Consent : "отримувач (grantee)"
+
+User ||--o{ DataRequest : "подає запит"
+Organization |o--o{ DataRequest : "організація запитувача"
+Vehicle |o--o{ DataRequest : "запитане авто"
+
+User |o--o{ AuditEvent : "актор події"
+
+@enduml

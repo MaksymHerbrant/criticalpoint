@@ -1,0 +1,52 @@
+@startuml component_diagram
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam PackageBackgroundColor #F5F8FC
+skinparam PackageBorderColor #3A6EA5
+skinparam ComponentBackgroundColor #FFFFFF
+skinparam ComponentBorderColor #3A6EA5
+skinparam DatabaseBackgroundColor #E6EFF9
+skinparam DatabaseBorderColor #0057B8
+
+title Component Diagram (KAN-28): Архітектура модулів CriticalPoint
+
+package "Зовнішні клієнти" {
+  component "Веб-браузер користувача\n(HTML/CSS + Chart.js)" as Browser
+  component "Тестовий стенд /\nсимулятор OBD-II" as Stand
+}
+
+package "Платформа CriticalPoint (Django 5.1, Python 3.12)" {
+  component "criticalpoint\n(settings.py, urls.py,\nWSGI, Static/CSRF)" as Project
+
+  package "Функціональні модулі (вертикальні зрізи)" {
+    component "accounts/\nВхід/вихід, маршрутизація за роллю,\nсигнали аудиту, seed_demo" as Accounts
+    component "telemetry/\nREST API /api/v1/telemetry/,\nякість Q1–Q6, детекція,\nкаталог, /station/" as Telemetry
+    component "garage/\nКабінет власника /garage/,\nграфіки Chart.js, згоди" as Garage
+    component "exchange/\nПолітика can_access(),\nзапити /exchange/*,\nвидача даних за роллю" as Exchange
+    component "governance/\nЖурнал /governance/audit/,\nфільтри, CSV-експорт,\napply_retention" as Governance
+  }
+
+  component "core/ (спільний контракт)\nmodels.py (9 моделей),\naudit.py (log_event),\npermissions.py (role_required, mask_vin),\nbase.html" as Core
+}
+
+database "Спільна БД\nSupabase PostgreSQL\n(або локальна SQLite)" as DB
+
+Browser --> Project : HTTPS / HTTP\n(Session Cookie + CSRF)
+Stand --> Telemetry : HTTPS POST /api/v1/telemetry/\n(JSON + X-Station-Key)
+
+Project --> Accounts
+Project --> Telemetry
+Project --> Garage
+Project --> Exchange
+Project --> Governance
+
+Accounts --> Core : User, Profile,\nlog_event()
+Telemetry --> Core : Organization, Vehicle,\nTestSession, TelemetryReading,\nCriticalPoint, log_event()
+Garage --> Core : Vehicle, TestSession,\nConsent, role_required(),\nlog_event()
+Exchange --> Core : Vehicle, Consent,\nDataRequest, mask_vin(),\nrole_required(), log_event()
+Governance --> Core : AuditEvent, TelemetryReading,\nVehicle, Consent,\nrole_required(), log_event()
+
+Core --> DB : Django ORM\n(dj-database-url + psycopg3 / sqlite3)
+
+@enduml
