@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Згоди: {{ vehicle.make }} {{ vehicle.model }} — CriticalPoint{% endblock %}
+{% block content %}
+<a class="backlink" href="{% url 'garage:vehicle_detail' vehicle.vin %}">← {{ vehicle.make }} {{ vehicle.model }}: історія тестів</a>
+
+<div class="page-head">
+  <div>
+    <h1>Згоди на доступ до даних</h1>
+    <p class="page-sub">{{ vehicle.make }} {{ vehicle.model }}, {{ vehicle.year }} <span class="vin-plate"><span class="vin-plate-text">{{ vehicle.vin }}</span></span></p>
+  </div>
+</div>
+
+<div class="consent-layout">
+  <section aria-labelledby="active-title">
+    <h2 id="active-title">Діючі згоди</h2>
+    {% if active_consents %}
+      <ul class="consent-list">
+        {% for consent in active_consents %}
+          <li class="card consent-item">
+            <div class="consent-item-head">
+              <h3>{{ consent.grantee.name }}</h3>
+              <span class="badge badge-ok">Активна</span>
+            </div>
+            <dl class="meta">
+              <div><dt>Обсяг</dt><dd>{{ consent.get_scope_display }}</dd></div>
+              <div><dt>Мета</dt><dd>{{ consent.purpose }}</dd></div>
+              <div><dt>Надано</dt><dd>{{ consent.granted_at|date:"j E Y" }}</dd></div>
+              <div><dt>Діє до</dt><dd>{{ consent.expires_at|date:"j E Y" }}</dd></div>
+            </dl>
+            <form method="post" class="consent-revoke">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="revoke">
+              <input type="hidden" name="consent_id" value="{{ consent.pk }}">
+              <button type="submit" class="btn btn-danger">Відкликати згоду</button>
+              <span class="muted small">Доступ припиниться одразу, навіть для вже поданих запитів.</span>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="empty">
+        <p>Зараз жодна організація не має доступу до даних цього авто. Надайте згоду, якщо СТО чи страховій потрібен ваш звіт.</p>
+      </div>
+    {% endif %}
+
+    {% if inactive_consents %}
+      <h2 class="section">Завершені й відкликані</h2>
+      <div class="card table-card">
+        <table class="table-data">
+          <thead>
+            <tr>
+              <th scope="col">Організація</th>
+              <th scope="col">Обсяг</th>
+              <th scope="col">Мета</th>
+              <th scope="col">Стан</th>
+              <th scope="col">Дата</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for consent in inactive_consents %}
+              <tr>
+                <td>{{ consent.grantee.name }}</td>
+                <td>{{ consent.get_scope_display }}</td>
+                <td>{{ consent.purpose }}</td>
+                <td><span class="badge">{{ consent.state.1 }}</span></td>
+                <td class="nowrap">{% if consent.revoked_at %}{{ consent.revoked_at|date:"j E Y" }}{% else %}{{ consent.expires_at|date:"j E Y" }}{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card consent-form" aria-labelledby="grant-title">
+    <h2 id="grant-title">Надати згоду</h2>
+    <p class="muted small">Організація отримає лише той обсяг даних, який ви оберете, і лише до вказаної дати.</p>
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="grant">
+
+      {% if form.non_field_errors %}
+        <div class="alert alert-error" role="alert">{% for err in form.non_field_errors %}{{ err }}{% endfor %}</div>
+      {% endif %}
+
+      <div class="form-row">
+        <label for="{{ form.grantee.id_for_label }}">{{ form.grantee.label }}</label>
+        <select name="{{ form.grantee.html_name }}" id="{{ form.grantee.id_for_label }}" required
+                {% if form.grantee.errors %}aria-invalid="true" aria-describedby="grantee-error"{% endif %}>
+          {% for value, label in form.grantee.field.choices %}
+            <option value="{{ value }}"{% if form.grantee.value|stringformat:"s" == value|stringformat:"s" %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        {% if form.grantee.errors %}<span class="form-error" id="grantee-error">{{ form.grantee.errors.0 }}</span>{% endif %}
+      </div>
+
+      <fieldset class="form-row"{% if form.scope.errors %} aria-describedby="scope-error"{% endif %}>
+        <legend>{{ form.scope.label }}</legend>
+        {% for radio in form.scope %}
+          <label class="choice" for="{{ radio.id_for_label }}">
+            {{ radio.tag }}
+            <span>
+              <span class="choice-title">{{ radio.choice_label }}</span>
+              {% for key, text in scope_help.items %}{% if key == radio.data.value %}<span class="choice-text">{{ text }}</span>{% endif %}{% endfor %}
+            </span>
+          </label>
+        {% endfor %}
+        {% if form.scope.errors %}<span class="form-error" id="scope-error">{{ form.scope.errors.0 }}</span>{% endif %}
+      </fieldset>
+
+      <div class="form-row">
+        <label for="{{ form.purpose.id_for_label }}">{{ form.purpose.label }}</label>
+        <input type="text" name="{{ form.purpose.html_name }}" id="{{ form.purpose.id_for_label }}" maxlength="200" required
+               value="{{ form.purpose.value|default_if_none:'' }}"
+               aria-describedby="purpose-help{% if form.purpose.errors %} purpose-error{% endif %}"
+               {% if form.purpose.errors %}aria-invalid="true"{% endif %}>
+        <span class="form-help" id="purpose-help">{{ form.purpose.help_text }}</span>
+        {% if form.purpose.errors %}<span class="form-error" id="purpose-error">{{ form.purpose.errors.0 }}</span>{% endif %}
+      </div>
+
+      <div class="form-row">
+        <label for="{{ form.expires_on.id_for_label }}">{{ form.expires_on.label }}</label>
+        <input type="date" name="{{ form.expires_on.html_name }}" id="{{ form.expires_on.id_for_label }}" required
+               value="{{ form.expires_on.value|default_if_none:''|stringformat:'s' }}"
+               {% if form.expires_on.errors %}aria-invalid="true" aria-describedby="expires-error"{% endif %}>
+        {% if form.expires_on.errors %}<span class="form-error" id="expires-error">{{ form.expires_on.errors.0 }}</span>{% endif %}
+      </div>
+
+      <button type="submit" class="btn btn-primary">Надати згоду</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

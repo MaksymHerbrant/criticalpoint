@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "core",
     "accounts",
     "telemetry",
+    "garage",
 ]
 
 MIDDLEWARE = [
@@ -75,6 +76,7 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "/static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]  # static/css/main.css, шрифти, Chart.js
 LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/accounts/login/"

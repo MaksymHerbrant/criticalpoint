@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Звіт тесту №{{ session.pk }} — CriticalPoint{% endblock %}
+{% block content %}
+<a class="backlink no-print" href="{% url 'garage:vehicle_detail' vehicle.vin %}">← {{ vehicle.make }} {{ vehicle.model }}: історія тестів</a>
+
+<article class="report">
+  <header class="report-head card verdict-{{ verdict.key }}">
+    <div class="report-id">
+      <h1>Звіт тесту №{{ session.pk }}</h1>
+      <p class="report-car">{{ vehicle.make }} {{ vehicle.model }}, {{ vehicle.year }}</p>
+      <span class="vin-plate vin-plate-large"><span class="vin-plate-text">{{ vehicle.vin }}</span></span>
+    </div>
+
+    <div class="verdict" role="status">
+      <span class="badge{% if verdict.badge %} badge-{{ verdict.badge }}{% endif %} verdict-badge">{{ verdict.title }}</span>
+      <p class="verdict-text">{{ verdict.text }}</p>
+      {% if session.status == "analyzed" %}
+        <p class="verdict-counts">
+          <span><strong>{{ critical_count }}</strong> критичних</span>
+          <span><strong>{{ warning_count }}</strong> попереджень</span>
+        </p>
+      {% endif %}
+    </div>
+
+    <dl class="meta report-meta">
+      <div><dt>Тестова станція</dt><dd>{{ session.station.name }}</dd></div>
+      <div><dt>Початок тесту</dt><dd>{{ session.started_at|date:"j E Y, H:i" }}</dd></div>
+      <div><dt>Дані отримано</dt><dd>{{ session.received_at|date:"j E Y, H:i" }}</dd></div>
+      <div><dt>Статус обробки</dt><dd>{{ session.get_status_display }}</dd></div>
+    </dl>
+  </header>
+
+  {% if session.status == "rejected" %}
+    <section class="section" aria-labelledby="quality-title">
+      <h2 id="quality-title">Чому дані відхилено</h2>
+      <div class="alert alert-error">
+        <p>Пакет не пройшов перевірку якості. Зверніться на станцію, щоб повторити тест.</p>
+        {% if session.quality_errors %}
+          <ul>{% for err in session.quality_errors %}<li>{{ err }}</li>{% endfor %}</ul>
+        {% endif %}
+      </div>
+    </section>
+  {% else %}
+
+    <section class="section" aria-labelledby="cp-title">
+      <h2 id="cp-title">Критичні точки</h2>
+      {% if critical_points %}
+        <div class="card table-card">
+          <table class="table-data">
+            <thead>
+              <tr>
+                <th scope="col">Рівень</th>
+                <th scope="col">Вузол</th>
+                <th scope="col">Що перевіряли</th>
+                <th scope="col" class="num">Значення</th>
+                <th scope="col">Поріг</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for cp in critical_points %}
+                <tr>
+                  <td><span class="badge badge-{{ cp.severity }}">{{ cp.get_severity_display }}</span></td>
+                  <td>{{ cp.component }}</td>
+                  <td>{{ cp.label }}{% if cp.position_label %}, {{ cp.position_label }}{% endif %}</td>
+                  <td class="num">{% if cp.value is not None %}{{ cp.value }}{% else %}—{% endif %}</td>
+                  <td class="nowrap">{{ cp.threshold }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty"><p>Усі показники в нормі, кодів несправностей немає.</p></div>
+      {% endif %}
+    </section>
+
+    {% if groups %}
+      <section class="section" aria-labelledby="chart-title">
+        <div class="section-head">
+          <h2 id="chart-title">Показники датчиків</h2>
+          <ul class="chart-legend" aria-label="Умовні позначення графіків">
+            <li><span class="legend-line legend-line-critical" aria-hidden="true"></span>Критичний поріг</li>
+            <li><span class="legend-line legend-line-warning" aria-hidden="true"></span>Поріг попередження</li>
+            <li><span class="badge badge-ok">Норма</span></li>
+            <li><span class="badge badge-warning">Попередження</span></li>
+            <li><span class="badge badge-critical">Критично</span></li>
+          </ul>
+        </div>
+
+        <div class="chart-grid">
+          {% for g in groups %}
+            <figure class="card chart-card">
+              <figcaption>
+                <span class="chart-title">{{ g.label }}</span>
+                <span class="muted small">{{ g.component }}, {{ g.unit }}</span>
+              </figcaption>
+              <div class="chart-box">
+                <canvas id="chart-{{ g.parameter }}" role="img"
+                        aria-label="{{ g.label }}: {% for p in g.points %}{% if p.position_label %}{{ p.position_label }} {% endif %}{{ p.value }} {{ g.unit }} ({{ p.status_label|lower }}){% if not forloop.last %}; {% endif %}{% endfor %}. Поріг попередження {{ g.warning_label }}, критичний {{ g.critical_label }}."></canvas>
+              </div>
+              <ul class="chart-fallback">
+                {% for p in g.points %}
+                  <li>{% if p.position_label %}{{ p.position_label|capfirst }}: {% endif %}{{ p.value }} {{ g.unit }} <span class="badge badge-{{ p.status }}">{{ p.status_label }}</span></li>
+                {% endfor %}
+              </ul>
+            </figure>
+          {% endfor %}
+        </div>
+
+        <details class="card readings-details">
+          <summary>Таблиця всіх показників</summary>
+          <table class="table-data">
+            <thead>
+              <tr>
+                <th scope="col">Показник</th>
+                <th scope="col">Колесо</th>
+                <th scope="col" class="num">Значення</th>
+                <th scope="col">Поріг попередження</th>
+                <th scope="col">Критичний поріг</th>
+                <th scope="col">Стан</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for g in groups %}{% for p in g.points %}
+                <tr>
+                  <td>{{ g.label }}</td>
+                  <td>{{ p.position_label|default:"—" }}</td>
+                  <td class="num">{{ p.value }} {{ g.unit }}</td>
+                  <td class="nowrap">{{ g.warning_label }}</td>
+                  <td class="nowrap">{{ g.critical_label }}</td>
+                  <td><span class="badge badge-{{ p.status }}">{{ p.status_label }}</span></td>
+                </tr>
+              {% endfor %}{% endfor %}
+            </tbody>
+          </table>
+        </details>
+      </section>
+    {% endif %}
+  {% endif %}
+</article>
+
+<div class="section actions no-print">
+  <button type="button" class="btn" onclick="window.print()">Надрукувати звіт</button>
+  <a class="btn" href="{% url 'garage:consents' vehicle.vin %}">Поділитися з СТО чи страховою</a>
+</div>
+
+{{ groups|json_script:"chart-data" }}
+{% endblock %}
+
+{% block scripts %}
+  {% if groups %}
+    <script src="{% static 'js/vendor/chart.umd.min.js' %}" defer></script>
+    <script src="{% static 'garage/report_chart.js' %}" defer></script>
+  {% endif %}
+{% endblock %}
