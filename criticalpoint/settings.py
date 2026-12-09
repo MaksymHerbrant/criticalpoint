@@ -23,6 +23,8 @@ INSTALLED_APPS = [
     "accounts",
     "telemetry",
     "garage",
+    "exchange",
+    "governance",
 ]
 
 MIDDLEWARE = [

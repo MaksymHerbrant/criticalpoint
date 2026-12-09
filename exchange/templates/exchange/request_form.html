@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Новий запит даних — CriticalPoint{% endblock %}
+{% block content %}
+<a class="backlink" href="{% url 'exchange:requests' %}">← Мої запити</a>
+
+<div class="page-head">
+  <div>
+    <h1>Новий запит даних авто</h1>
+    <p class="page-sub">Система перевірить, чи має ваша роль право на цей обсяг і чи дав власник згоду. Рішення приходить одразу й записується в журнал аудиту.</p>
+  </div>
+</div>
+
+<div class="card consent-form">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-error" role="alert">{% for err in form.non_field_errors %}{{ err }}{% endfor %}</div>
+    {% endif %}
+
+    <div class="form-row">
+      <label for="{{ form.vin.id_for_label }}">{{ form.vin.label }}</label>
+      <input type="text" name="{{ form.vin.html_name }}" id="{{ form.vin.id_for_label }}" maxlength="17" required
+             autocomplete="off" spellcheck="false" value="{{ form.vin.value|default_if_none:'' }}"
+             aria-describedby="vin-help{% if form.vin.errors %} vin-error{% endif %}"{% if form.vin.errors %} aria-invalid="true"{% endif %}>
+      <span class="form-help" id="vin-help">{{ form.vin.help_text }}</span>
+      {% if form.vin.errors %}<span class="form-error" id="vin-error">{{ form.vin.errors.0 }}</span>{% endif %}
+    </div>
+
+    <fieldset class="form-row"{% if form.scope.errors %} aria-describedby="scope-error"{% endif %}>
+      <legend>{{ form.scope.label }}</legend>
+      {% for radio in form.scope %}
+        <label class="choice" for="{{ radio.id_for_label }}">
+          {{ radio.tag }}
+          <span>
+            <span class="choice-title">{{ radio.choice_label }}</span>
+            {% for key, text in scope_help.items %}{% if key == radio.data.value %}<span class="choice-text">{{ text }}</span>{% endif %}{% endfor %}
+          </span>
+        </label>
+      {% endfor %}
+      {% if form.scope.errors %}<span class="form-error" id="scope-error">{{ form.scope.errors.0 }}</span>{% endif %}
+      {% if role == "inspector" %}
+        <p class="form-help">Інспектор отримує лише критичні точки останнього тесту з маскованим VIN, незалежно від обраного обсягу.</p>
+      {% elif role == "insurer" %}
+        <p class="form-help">Страхова компанія може отримати лише підсумок звіту.</p>
+      {% endif %}
+    </fieldset>
+
+    <div class="form-row">
+      <label for="{{ form.purpose.id_for_label }}">{{ form.purpose.label }}</label>
+      <input type="text" name="{{ form.purpose.html_name }}" id="{{ form.purpose.id_for_label }}" maxlength="200" required
+             value="{{ form.purpose.value|default_if_none:'' }}"
+             aria-describedby="purpose-help{% if form.purpose.errors %} purpose-error{% endif %}"{% if form.purpose.errors %} aria-invalid="true"{% endif %}>
+      <span class="form-help" id="purpose-help">{{ form.purpose.help_text }}</span>
+      {% if form.purpose.errors %}<span class="form-error" id="purpose-error">{{ form.purpose.errors.0 }}</span>{% endif %}
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="btn btn-primary">Надіслати запит</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Дані за запитом №{{ data_request.pk }} — CriticalPoint{% endblock %}
+{% block content %}
+<a class="backlink" href="{% url 'exchange:requests' %}">← Мої запити</a>
+
+{% if denied_reason %}
+  <div class="page-head"><div><h1>Запит №{{ data_request.pk }}: дані недоступні</h1></div></div>
+  <div class="alert alert-error" role="alert">{{ denied_reason }}</div>
+  <p class="muted">Подію записано в журнал аудиту.</p>
+{% else %}
+  <div class="page-head">
+    <div>
+      <h1>{{ vehicle.make }} {{ vehicle.model }}, {{ vehicle.year }}</h1>
+      <span class="vin-plate"><span class="vin-plate-text">{{ vin_shown }}</span></span>
+      <p class="page-sub">
+        Запит №{{ data_request.pk }} · {% if mode == "inspector" %}лише критичні точки{% elif mode == "full" %}повна історія тестів{% else %}підсумок звіту{% endif %}
+        · {{ decision.reason }}
+      </p>
+    </div>
+  </div>
+
+  {% if not tests %}
+    <div class="empty"><p>Для цього авто ще немає проаналізованих тестів.</p></div>
+  {% endif %}
+
+  {% for test in tests %}
+    <section class="section" aria-labelledby="test-{{ test.pk }}">
+      <div class="card">
+        <div class="report-head">
+          <h2 id="test-{{ test.pk }}">Тест від {{ test.started_at|date:"j E Y, H:i" }}</h2>
+          <span class="badge{% if test.verdict.badge %} badge-{{ test.verdict.badge }}{% endif %}">{{ test.verdict.title }}</span>
+        </div>
+        <p class="report-meta">{{ test.station.name }}. {{ test.verdict.text }}</p>
+
+        {% if test.points %}
+          <div class="table-scroll">
+            <table class="table-data">
+              <thead>
+                <tr>
+                  <th scope="col">Рівень</th>
+                  <th scope="col">Вузол</th>
+                  <th scope="col">Показник</th>
+                  <th scope="col" class="num">Значення</th>
+                  <th scope="col">Поріг</th>
+                  <th scope="col">Опис</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for cp in test.points %}
+                  <tr>
+                    <td><span class="badge badge-{{ cp.severity }}">{{ cp.get_severity_display }}</span></td>
+                    <td>{{ cp.component }}</td>
+                    <td>{{ cp.parameter_label }}{% if cp.position_label %}, {{ cp.position_label }}{% endif %}</td>
+                    <td class="num">{% if cp.value is not None %}{{ cp.value }}{% else %}—{% endif %}</td>
+                    <td class="nowrap">{{ cp.threshold }}</td>
+                    <td>{{ cp.description }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p>{% if mode == "inspector" %}Критичних несправностей не виявлено.{% else %}Критичних точок і попереджень немає.{% endif %}</p>
+        {% endif %}
+
+        {% if mode == "full" %}
+          <details class="readings-details">
+            <summary>Показники датчиків ({{ test.reading_rows|length }})</summary>
+            <div class="table-scroll">
+              <table class="table-data">
+                <thead><tr><th scope="col">Показник</th><th scope="col">Позиція</th><th scope="col" class="num">Значення</th><th scope="col">Од.</th><th scope="col">Час</th></tr></thead>
+                <tbody>
+                  {% for r in test.reading_rows %}
+                    <tr><td>{{ r.parameter_label }}</td><td>{{ r.position_label|default:"—" }}</td><td class="num">{{ r.value }}</td><td>{{ r.unit }}</td><td class="nowrap">{{ r.recorded_at|date:"H:i:s" }}</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        {% endif %}
+      </div>
+    </section>
+  {% endfor %}
+{% endif %}
+{% endblock %}
