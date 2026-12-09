@@ -1,7 +1,9 @@
 import json
 from datetime import timedelta
+from io import StringIO
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -356,3 +358,23 @@ class ChartLogicTests(SimpleTestCase):
         self.assertGreaterEqual(tires["y_max"], 320.0)
         self.assertGreaterEqual(tires["y_min"], 0.0)
         self.assertLessEqual(tires["y_max"], 600.0)
+
+
+class QaAcceptanceCommandTests(TestCase):
+    def test_all_runnable_cases_pass_and_database_is_unchanged(self):
+        out = StringIO()
+        call_command("qa_acceptance", stdout=out)
+        report = out.getvalue()
+        self.assertIn("не пройдено 0, помилок 0", report)
+        self.assertNotIn("FAIL", report)
+        # прогін відкочує все, навіть seed_demo
+        self.assertFalse(TestSession.objects.exists())
+        self.assertFalse(AuditEvent.objects.exists())
+        self.assertFalse(get_user_model().objects.exists())
+
+    def test_filter_by_use_case(self):
+        out = StringIO()
+        call_command("qa_acceptance", "--uc", "uc-05", "--markdown", stdout=out)
+        rows = [line for line in out.getvalue().splitlines() if line.startswith("| TC-")]
+        self.assertEqual(len(rows), 8)
+        self.assertTrue(all(row.startswith("| TC-05-") and row.endswith("| Пройдено |") for row in rows))
