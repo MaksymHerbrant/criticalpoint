@@ -1,0 +1,43 @@
+@startuml seq_uc04
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+title Sequence: UC-04 «Запросити звіт тесту авто» з перевіркою прав і згоди
+
+actor "Механік СТО" as M
+participant "Браузер" as B
+participant "exchange.views\nrequest_new / view_data" as V
+participant "exchange.policy\ncheck_access" as P
+database "PostgreSQL\n(Supabase)" as DB
+participant "core.audit\nlog_event" as A
+
+M -> B : VIN, обсяг «Повна історія», мета
+B -> V : POST /exchange/request/
+V -> V : role_required(механік, страховик, інспектор)
+V -> DB : Vehicle за VIN
+DB --> V : авто або нічого
+V -> P : check_access(user, vehicle, scope)
+P -> P : роль-споживач? авто є? не анонімізоване?\nобсяг дозволений для ролі?
+alt інспектор
+  P --> V : дозволено (законна підстава)
+else механік / страховик
+  P -> DB : активна згода власника\nдля організації, що покриває обсяг
+  DB --> P : згода або нічого
+  P --> V : Decision(allowed, code, reason)
+end
+V -> DB : DataRequest (approved / denied, причина)
+alt дозволено
+  V -> A : data_request (success, VIN маскований)
+  V --> B : 302 → /exchange/view/<id>/
+  B -> V : GET /exchange/view/<id>/
+  V -> P : check_access(...) — повторно при кожному відкритті
+  P --> V : дозволено
+  V -> DB : тести, критичні точки, показники за обсягом
+  V -> A : report_view (success)
+  V --> B : сторінка з даними
+else відхилено
+  V -> A : access_denied (denied, код причини)
+  V --> B : 302 → /exchange/requests/ з причиною відмови
+end
+B --> M : результат і пояснення
+@enduml

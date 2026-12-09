@@ -1,0 +1,102 @@
+@startuml class_diagram
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty methods
+
+class User <<Django Auth>> {
+  +id: int
+  +username: str
+}
+
+class Organization {
+  +id: int
+  +name: str
+  +kind: Kind {test_station, service, insurer, regulator}
+  +api_key: str [unique, null]
+}
+
+class Profile {
+  +role: Role {owner, station_operator, service_mechanic, insurer, inspector, dg_admin}
+}
+
+class Vehicle {
+  +vin: str(64) [unique]
+  +make: str
+  +model: str
+  +year: int
+  +anonymized: bool
+}
+
+class TestSession {
+  +started_at: datetime
+  +received_at: datetime
+  +status: Status {rejected, analyzed}
+  +quality_errors: json
+  +dtc_codes: json
+  +classification: str = "confidential"
+}
+
+class TelemetryReading {
+  +parameter: str
+  +position: str
+  +value: float
+  +unit: str
+  +recorded_at: datetime
+}
+
+class CriticalPoint {
+  +component: str
+  +parameter: str
+  +position: str
+  +value: float [null]
+  +threshold: str
+  +severity: Severity {warning, critical}
+  +description: text
+}
+
+class Consent {
+  +scope: Scope {report_summary, full_history}
+  +purpose: str
+  +granted_at: datetime
+  +expires_at: datetime
+  +revoked_at: datetime [null]
+  +is_active(): bool
+}
+
+class DataRequest {
+  +vin_requested: str(17)
+  +scope: Consent.Scope
+  +purpose: str
+  +status: Status {approved, denied}
+  +denial_reason: str
+  +created_at: datetime
+}
+
+class AuditEvent {
+  +timestamp: datetime
+  +actor_label: str
+  +actor_role: str
+  +action: Action
+  +object_type: str
+  +object_id: str
+  +result: Result {success, denied, error}
+  +details: json
+}
+
+User "1" -- "0..1" Profile
+Organization "0..1" -- "0..*" Profile
+User "0..1" -- "0..*" Vehicle : owner
+Vehicle "1" -- "0..*" TestSession : tests
+Organization "1" -- "0..*" TestSession : station
+User "0..1" -- "0..*" TestSession : operator
+TestSession "1" *-- "0..*" TelemetryReading : readings
+TestSession "1" *-- "0..*" CriticalPoint : critical_points
+Vehicle "1" -- "0..*" Consent : consents
+Organization "1" -- "0..*" Consent : grantee
+User "1" -- "0..*" DataRequest : requester
+Organization "0..1" -- "0..*" DataRequest
+Vehicle "0..1" -- "0..*" DataRequest
+User "0..1" -- "0..*" AuditEvent : actor
+
+@enduml

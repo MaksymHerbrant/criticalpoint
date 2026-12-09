@@ -1,0 +1,31 @@
+@startuml deployment
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+title Deployment Diagram CriticalPoint (прототип)
+
+node "Комп'ютер користувача" {
+  artifact "Браузер" as BR
+}
+node "Тестова станція" {
+  artifact "Симулятор OBD-II\n(manage.py simulate_test)" as SIM
+}
+node "Сервер застосунку\n(ноутбук команди / VPS)" {
+  node "Python 3.12" {
+    artifact "Django 5.1\nCriticalPoint" as APP
+    artifact "static/: CSS, шрифти,\nChart.js-скрипти" as ST
+  }
+  file ".env\nDATABASE_URL" as ENV
+}
+cloud "Supabase (хмара)" {
+  database "PostgreSQL 15+\nрезервні копії" as PG
+}
+
+BR --> APP : HTTP(S) :8000
+SIM --> APP : HTTP(S) JSON\nX-Station-Key
+APP --> PG : PostgreSQL :5432\nSession pooler, TLS
+APP ..> ENV : читає при старті
+note bottom of APP
+  Без DATABASE_URL працює
+  на локальній SQLite (NFR-A4)
+end note
+@enduml

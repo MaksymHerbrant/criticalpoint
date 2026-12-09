@@ -1,3 +1,4 @@
+import re
 from functools import wraps
 
 from django.contrib.auth.views import redirect_to_login
@@ -5,6 +6,14 @@ from django.core.exceptions import PermissionDenied
 
 from .audit import log_event
 from .models import AuditEvent
+
+
+_VIN_IN_PATH = re.compile(r"[A-HJ-NPR-Z0-9]{17}")
+
+
+def _mask_vins_in(text):
+    """DEF-01: повний VIN не потрапляє в журнал аудиту навіть через адресу сторінки."""
+    return _VIN_IN_PATH.sub(lambda m: mask_vin(m.group(0)), text)
 
 
 def user_role(user):
@@ -26,7 +35,7 @@ def role_required(*roles):
                     AuditEvent.Result.DENIED,
                     actor=request.user,
                     object_type="url",
-                    object_id=request.path,
+                    object_id=_mask_vins_in(request.path),
                     details={"required_roles": list(roles)},
                 )
                 raise PermissionDenied

@@ -120,3 +120,17 @@ DTC_PREFIX_RULES: dict[str, tuple[str, str]] = {
     "C": ("critical", "Шасі / ABS"),
     "B": ("critical", "Кузов / подушки безпеки"),
 }
+
+
+# Українські назви для описів критичних точок (DEF-03); ті самі, що в garage/charts.py.
+PARAMETER_LABELS_UK = {
+    "brake_pad_mm": "Гальмівні колодки",
+    "brake_efficiency_pct": "Ефективність гальм",
+    "brake_fluid_moisture_pct": "Вологість гальмівної рідини",
+    "tire_tread_mm": "Глибина протектора",
+    "tire_pressure_kpa": "Тиск у шинах",
+    "shock_efficiency_pct": "Ефективність амортизаторів",
+    "battery_voltage_v": "Напруга акумулятора",
+    "coolant_temp_c": "Температура охолоджувальної рідини",
+}
+POSITION_LABELS_UK = {"FL": "переднє ліве", "FR": "переднє праве", "RL": "заднє ліве", "RR": "заднє праве"}

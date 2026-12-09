@@ -731,3 +731,7 @@ fieldset.form-row > legend { font-weight: 600; padding: 0; margin-bottom: var(--
   .card { padding: var(--space-4); }
   .vin-plate-large .vin-plate-text { font-size: 1.25rem; }
 }
+
+/* Фільтри журналу аудиту (governance) */
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 16px; }
+.filters .form-row { margin-bottom: 12px; }

@@ -19,21 +19,24 @@ from core.models import (
     TestSession,
     Vehicle,
 )
-from core.permissions import role_required
+from core.permissions import mask_vin, role_required
 
 from .detection import detect_critical_points
-from .quality import _parse_iso_dt, validate_telemetry_payload
+from .quality import VIN_REGEX, _parse_iso_dt, validate_telemetry_payload
 from .simulator import SIMULATION_PROFILES, build_simulated_payload
 
 User = get_user_model()
+INVALID_VIN_PLACEHOLDER = "INVALID_VIN_PLACEHOLDER"
 
 
 def _resolve_vehicle_for_session(raw_vin: object) -> Vehicle:
     """Повертає або створює Vehicle (owner=None для нових VIN); безпечний фолбек для невалідного VIN."""
-    if isinstance(raw_vin, str) and raw_vin.strip() and len(raw_vin.strip()) <= 64:
+    # TBD-01: пакет із VIN, що не проходить Q1, прив'язуємо до одного службового запису,
+    # щоб невалідні VIN не потрапляли в таблицю Vehicle як окремі «авто».
+    if isinstance(raw_vin, str) and VIN_REGEX.match(raw_vin.strip()):
         vin_value = raw_vin.strip()
     else:
-        vin_value = "INVALID_VIN_PLACEHOLDER"
+        vin_value = INVALID_VIN_PLACEHOLDER
 
     vehicle, _ = Vehicle.objects.get_or_create(
         vin=vin_value,
@@ -109,7 +112,7 @@ def ingest_telemetry(request):
                 actor_label=station.name,
                 object_type="TestSession",
                 object_id=session.id,
-                details={"vin": str(raw_vin)[:64], "errors": errors},
+                details={"vin": mask_vin(raw_vin) if isinstance(raw_vin, str) and VIN_REGEX.match(raw_vin) else str(raw_vin)[:20], "errors": errors},
             )
             return JsonResponse(
                 {"status": "rejected", "errors": errors},
@@ -154,7 +157,7 @@ def ingest_telemetry(request):
             object_type="TestSession",
             object_id=session.id,
             details={
-                "vin": vehicle.vin,
+                "vin": mask_vin(vehicle.vin),
                 "readings_count": len(readings_data),
                 "critical_points": len(findings),
             },

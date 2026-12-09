@@ -1,6 +1,6 @@
 from typing import Any
 
-from .catalog import DTC_PREFIX_RULES, PARAMETER_CATALOG
+from .catalog import DTC_PREFIX_RULES, PARAMETER_CATALOG, PARAMETER_LABELS_UK, POSITION_LABELS_UK
 
 
 def detect_critical_points(
@@ -21,7 +21,9 @@ def detect_critical_points(
 
         value = float(reading["value"])
         position = reading.get("position", "") or ""
-        pos_suffix = f" ({position})" if position else ""
+        label = PARAMETER_LABELS_UK.get(spec.name, spec.name)
+        if position in POSITION_LABELS_UK:
+            label = f"{label}, {POSITION_LABELS_UK[position]}"
 
         if spec.is_critical(value):
             findings.append(
@@ -33,8 +35,7 @@ def detect_critical_points(
                     "threshold": spec.critical_label,
                     "severity": "critical",
                     "description": (
-                        f"Критичне відхилення {spec.name}{pos_suffix}: "
-                        f"значення {value} {spec.unit} (поріг: {spec.critical_label})."
+                        f"{label}: {value} {spec.unit} — критично (поріг {spec.critical_label})."
                     ),
                 }
             )
@@ -48,8 +49,7 @@ def detect_critical_points(
                     "threshold": spec.warning_label,
                     "severity": "warning",
                     "description": (
-                        f"Попередження для {spec.name}{pos_suffix}: "
-                        f"значення {value} {spec.unit} (поріг: {spec.warning_label})."
+                        f"{label}: {value} {spec.unit} — попередження (поріг {spec.warning_label})."
                     ),
                 }
             )

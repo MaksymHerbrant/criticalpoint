@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Мої запити даних — CriticalPoint{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Мої запити даних</h1>
+    <p class="page-sub">Кожен запит перевіряється за роллю і згодою власника. Дані дозволеного запиту перевіряються повторно при кожному відкритті.</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn btn-primary" href="{% url 'exchange:request' %}">Новий запит</a>
+  </div>
+</div>
+
+{% if data_requests %}
+  <div class="card table-card">
+    <div class="table-scroll">
+      <table class="table-data">
+        <thead>
+          <tr>
+            <th scope="col">№</th>
+            <th scope="col">Дата</th>
+            <th scope="col">VIN</th>
+            <th scope="col">Обсяг</th>
+            <th scope="col">Мета</th>
+            <th scope="col">Рішення</th>
+            <th scope="col"><span class="visually-hidden">Дія</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in data_requests %}
+            <tr>
+              <td>{{ r.pk }}</td>
+              <td class="nowrap">{{ r.created_at|date:"j E Y, H:i" }}</td>
+              <td class="nowrap"><span class="vin-plate"><span class="vin-plate-text">{{ r.vin_requested }}</span></span></td>
+              <td>{{ r.get_scope_display }}</td>
+              <td>{{ r.purpose }}</td>
+              <td>
+                {% if r.status == "approved" %}
+                  <span class="badge badge-ok">Дозволено</span>
+                {% else %}
+                  <span class="badge badge-critical">Відхилено</span>
+                  <div class="muted small">{{ r.denial_reason }}</div>
+                {% endif %}
+              </td>
+              <td class="nowrap">{% if r.status == "approved" %}<a href="{% url 'exchange:view' r.pk %}">Відкрити дані</a>{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% else %}
+  <div class="empty">
+    <p>Ви ще не подавали запитів. Натисніть «Новий запит» і вкажіть VIN авто.</p>
+  </div>
+{% endif %}
+{% endblock %}

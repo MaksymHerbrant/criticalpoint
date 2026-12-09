@@ -1,0 +1,36 @@
+@startuml seq_uc02
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+autonumber
+actor "Тестовий стенд /\nСимулятор OBD-II" as Stand
+participant "telemetry/views.py\nPOST /api/v1/telemetry/" as API
+participant "Organization\n(DB)" as OrgDB
+participant "telemetry/quality.py\n(Q1-Q6)" as Quality
+participant "telemetry/detection.py\n(Catalog & DTC)" as Detect
+database "PostgreSQL / SQLite\n(Vehicle, TestSession,\nReading, CriticalPoint)" as DB
+participant "core/audit.py\nlog_event()" as Audit
+
+Stand -> API : POST /api/v1/telemetry/\nHeader: X-Station-Key\nBody: JSON (vin, started_at, readings, dtc_codes)
+
+API -> OrgDB : Перевірка api_key та kind="test_station"
+alt Ключ відсутній або невірний
+  OrgDB --> API : None
+  API --> Stand : 401 Unauthorized\n{"status": "error", "error": "..."}
+else Станцію авторизовано
+  OrgDB --> API : Organization (station)
+  API -> Quality : validate_telemetry_payload(payload)
+  Quality --> API : errors (list[str])
+
+  alt Є помилки якості (errors != [])
+    API -> DB : transaction.atomic():\nget_or_create(Vehicle)\nTestSession(status="rejected", quality_errors=errors)
+    API -> Audit : log_event(QUALITY_REJECT, DENIED,\nactor=None, actor_label=station.name)
+    API --> Stand : 422 Unprocessable Entity\n{"status": "rejected", "errors": [...]}
+  else Дані валідні (errors == [])
+    API -> Detect : detect_critical_points(readings, dtc_codes)
+    Detect --> API : findings (list[dict])
+    API -> DB : transaction.atomic():\nget_or_create(Vehicle, owner=None)\nTestSession(status="analyzed")\nbulk_create(TelemetryReading)\nbulk_create(CriticalPoint)
+    API -> Audit : log_event(TELEMETRY_UPLOAD, SUCCESS,\nactor=None, actor_label=station.name)
+    API --> Stand : 201 Created\n{"session_id": id, "status": "analyzed", "critical_points": N}
+  end
+end
+@enduml
