@@ -353,7 +353,8 @@ ul, ol { margin: 0 0 var(--space-3); padding-left: 1.25rem; }
 .table-scroll { overflow-x: auto; }
 
 @media (max-width: 720px) {
-  .table-data { display: block; overflow-x: auto; }
+  /* position: relative — щоб приховані підписи всередині таблиці не розширювали сторінку */
+  .table-data { display: block; overflow-x: auto; position: relative; }
   .table-data th,
   .table-data td { padding: var(--space-2) var(--space-3); }
 }
