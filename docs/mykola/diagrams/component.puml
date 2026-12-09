@@ -1,0 +1,33 @@
+@startuml component
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam componentStyle rectangle
+title Component Diagram CriticalPoint
+
+actor "Користувачі\n(6 ролей)" as U
+node "Тестовий стенд /\nсимулятор OBD-II" as Stand
+
+package "Django-застосунок CriticalPoint" {
+  component "accounts\n(UC-01)" as ACC
+  component "telemetry\n(UC-02)" as TEL
+  component "garage\n(UC-03, UC-05)" as GAR
+  component "exchange\n(UC-04)" as EXC
+  component "governance\n(UC-06, UC-07)" as GOV
+  component "core\nмоделі · аудит · ролі · base.html" as CORE
+}
+database "PostgreSQL\n(Supabase)" as DB
+
+U --> ACC : HTTPS, сесія
+U --> GAR
+U --> EXC
+U --> GOV
+U --> TEL : сторінка станції
+Stand --> TEL : POST /api/v1/telemetry/\nX-Station-Key
+ACC ..> CORE
+TEL ..> CORE
+GAR ..> CORE
+EXC ..> CORE
+GOV ..> CORE
+EXC ..> GAR : підписи показників
+CORE --> DB : Django ORM, TLS
+@enduml

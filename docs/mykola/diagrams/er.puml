@@ -1,0 +1,117 @@
+@startuml er
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+hide circle
+skinparam linetype ortho
+title ER-модель CriticalPoint (core/models.py)
+
+entity "auth_user" as user {
+  *id : bigint <<PK>>
+  --
+  username : varchar(150)
+  password : varchar(128) — хеш PBKDF2
+  first_name, last_name, email
+}
+entity "Organization" as org {
+  *id : bigint <<PK>>
+  --
+  name : varchar(200)
+  kind : test_station | service | insurer | regulator
+  api_key : varchar(64) UNIQUE NULL
+}
+entity "Profile" as prof {
+  *id : bigint <<PK>>
+  --
+  *user_id : FK UNIQUE
+  role : varchar(20)
+  organization_id : FK NULL
+}
+entity "Vehicle" as veh {
+  *id : bigint <<PK>>
+  --
+  vin : varchar(64) UNIQUE
+  owner_id : FK NULL
+  make, model : varchar(50)
+  year : smallint
+  anonymized : bool
+}
+entity "TestSession" as ts {
+  *id : bigint <<PK>>
+  --
+  *vehicle_id : FK
+  *station_id : FK
+  operator_id : FK NULL
+  started_at, received_at : timestamptz
+  status : rejected | analyzed
+  quality_errors, dtc_codes : jsonb
+  classification : varchar(20)
+}
+entity "TelemetryReading" as tr {
+  *id : bigint <<PK>>
+  --
+  *session_id : FK
+  parameter : varchar(40)
+  position : varchar(4)
+  value : float
+  unit : varchar(10)
+  recorded_at : timestamptz
+}
+entity "CriticalPoint" as cp {
+  *id : bigint <<PK>>
+  --
+  *session_id : FK
+  component, parameter, position
+  value : float NULL
+  threshold : varchar(50)
+  severity : warning | critical
+  description : text
+}
+entity "Consent" as con {
+  *id : bigint <<PK>>
+  --
+  *vehicle_id : FK
+  *grantee_id : FK
+  scope : report_summary | full_history
+  purpose : varchar(200)
+  granted_at, expires_at : timestamptz
+  revoked_at : timestamptz NULL
+}
+entity "DataRequest" as dr {
+  *id : bigint <<PK>>
+  --
+  *requester_id : FK
+  organization_id : FK NULL
+  vin_requested : varchar(17)
+  vehicle_id : FK NULL
+  scope, purpose
+  status : approved | denied
+  denial_reason : varchar(200)
+  created_at : timestamptz
+}
+entity "AuditEvent" as ae {
+  *id : bigint <<PK>>
+  --
+  timestamp : timestamptz INDEX
+  actor_id : FK NULL
+  actor_label, actor_role
+  action : varchar(20)
+  object_type, object_id
+  result : success | denied | error
+  details : jsonb
+}
+
+user ||--|| prof
+org |o--o{ prof
+user |o--o{ veh : owner
+veh ||--o{ ts
+org ||--o{ ts : station
+user |o--o{ ts : operator
+ts ||--o{ tr
+ts ||--o{ cp
+veh ||--o{ con
+org ||--o{ con : grantee
+user ||--o{ dr : requester
+org |o--o{ dr
+veh |o--o{ dr
+user |o--o{ ae : actor
+@enduml
