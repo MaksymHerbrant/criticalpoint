@@ -2,15 +2,58 @@
 <html lang="uk">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}CriticalPoint{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/main.css' %}">
+  {% block extra_head %}{% endblock %}
 </head>
 <body>
+  <a class="skip-link" href="#main">Перейти до змісту</a>
   <header class="topbar">
-    <a href="/" class="logo">CriticalPoint</a>
-    {% if user.is_authenticated %}<span>{{ user.username }}</span>
-    <form method="post" action="/accounts/logout/">{% csrf_token %}<button class="btn">Вийти</button></form>{% endif %}
+    <div class="topbar-inner">
+      <a href="/" class="logo">CriticalPoint</a>
+      {% if user.is_authenticated %}
+        {% with role=user.profile.role path=request.path %}
+        <nav class="mainnav" aria-label="Основна навігація">
+          {% if role == "owner" %}
+            <a href="/garage/"{% if path|slice:":8" == "/garage/" %} aria-current="page"{% endif %}>Мої авто</a>
+          {% elif role == "station_operator" %}
+            <a href="/station/"{% if path|slice:":9" == "/station/" %} aria-current="page"{% endif %}>Тести станції</a>
+          {% elif role == "service_mechanic" or role == "insurer" or role == "inspector" %}
+            <a href="/exchange/requests/"{% if path == "/exchange/requests/" or path|slice:":15" == "/exchange/view/" %} aria-current="page"{% endif %}>Мої запити</a>
+            <a href="/exchange/request/"{% if path == "/exchange/request/" %} aria-current="page"{% endif %}>Новий запит</a>
+          {% elif role == "dg_admin" %}
+            <a href="/governance/audit/"{% if path|slice:":12" == "/governance/" %} aria-current="page"{% endif %}>Журнал аудиту</a>
+          {% endif %}
+        </nav>
+        <div class="userbox">
+          <div class="userbox-who">
+            <span class="userbox-name">{{ user.get_full_name|default:user.username }}</span>
+            {% if role %}
+              <span class="userbox-role">{{ user.profile.get_role_display }}{% if user.profile.organization %}, {{ user.profile.organization.name }}{% endif %}</span>
+            {% endif %}
+          </div>
+          <form method="post" action="/accounts/logout/">{% csrf_token %}<button class="btn btn-small">Вийти</button></form>
+        </div>
+        {% endwith %}
+      {% endif %}
+    </div>
   </header>
-  <main class="container">{% block content %}{% endblock %}</main>
+
+  <main id="main" class="container" tabindex="-1">
+    {% if messages %}
+      <div class="messages">
+        {% for message in messages %}
+          <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% elif message.tags == 'warning' %}alert-warning{% else %}alert-info{% endif %}" role="status">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">CriticalPoint — навчальний прототип. Усі дані демонстраційні.</div>
+  </footer>
+  {% block scripts %}{% endblock %}
 </body>
 </html>
