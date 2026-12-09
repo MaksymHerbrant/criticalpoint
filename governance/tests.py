@@ -155,3 +155,32 @@ class RetentionTests(GovernanceTestCase):
         self.run_cmd()
         last = AuditEvent.objects.filter(action=AuditEvent.Action.RETENTION_RUN).latest("pk")
         self.assertEqual(set(last.details.values()), {0})
+
+
+class DefectRegressionTests(GovernanceTestCase):
+    def test_def_01_role_denial_does_not_log_full_vin(self):
+        self.login("mechanic1")
+        self.client.get("/garage/JTDKB20U093123456/")
+        event = AuditEvent.objects.order_by("-pk").first()
+        self.assertEqual(event.action, AuditEvent.Action.ACCESS_DENIED)
+        self.assertNotIn("JTDKB20U093123456", event.object_id)
+        self.assertIn("JTD***********456", event.object_id)
+
+    def test_def_02_invalid_vin_does_not_create_vehicle(self):
+        before = Vehicle.objects.count()
+        payload = build_simulated_payload(vin=GOLF, profile="healthy")
+        payload["vin"] = "WVWZZZ1JZXW00000I"
+        self.client.post("/api/v1/telemetry/", data=json.dumps(payload), content_type="application/json",
+                         HTTP_X_STATION_KEY="station-demo-key-1")
+        payload["vin"] = "ANOTHER-BAD"
+        self.client.post("/api/v1/telemetry/", data=json.dumps(payload), content_type="application/json",
+                         HTTP_X_STATION_KEY="station-demo-key-1")
+        self.assertFalse(Vehicle.objects.filter(vin="WVWZZZ1JZXW00000I").exists())
+        self.assertEqual(Vehicle.objects.count(), before + 1)  # один службовий запис для всіх невалідних VIN
+        self.assertEqual(TestSession.objects.filter(status="rejected").count(), 2)
+
+    def test_def_03_descriptions_are_human_readable(self):
+        self.upload(profile="broken")
+        descriptions = list(CriticalPoint.objects.values_list("description", flat=True))
+        self.assertTrue(any(d.startswith("Гальмівні колодки, переднє ліве") for d in descriptions))
+        self.assertFalse(any("brake_pad_mm" in d for d in descriptions))

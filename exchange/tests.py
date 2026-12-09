@@ -191,3 +191,52 @@ class RequestFlowTests(ExchangeTestCase):
         page = self.client.get("/exchange/requests/")
         self.assertContains(page, "Мета механіка")
         self.assertNotContains(page, "Мета страховика")
+
+
+class EndToEndDemoTest(ExchangeTestCase):
+    """E2E-01: обов'язковий демо-сценарій із 7 кроків (п. 5.1 методичних вказівок)."""
+
+    def setUp(self):
+        pass  # тест сам надсилає дані станції на кроці 2
+
+    def test_e2e_01_seven_steps(self):
+        # 1. Автентифікація і роль
+        self.login("operator1")
+        self.assertRedirects(self.client.get("/"), "/station/", fetch_redirect_response=False)
+        # 2. Ініціювання обміну: станція передає тест, механік запитує повну історію
+        self.assertEqual(self.upload(GOLF, "broken").status_code, 201)
+        self.login("mechanic1")
+        _, mech_req = self.ask(GOLF, "full_history")
+        self.assertEqual(mech_req.status, DataRequest.Status.APPROVED)
+        self.assertContains(self.client.get(f"/exchange/view/{mech_req.pk}/"), "Показники датчиків")
+        # 3. Перевірка прав: страховик просить повну історію
+        self.login("insurer1")
+        _, ins_req = self.ask(GOLF, "full_history")
+        self.assertIn("недоступний для ролі", ins_req.denial_reason)
+        # 4. Перевірка згоди: власник відкликає згоду СТО
+        self.login("owner1")
+        consent = Consent.objects.get(vehicle__vin=GOLF, grantee__kind=Organization.Kind.SERVICE)
+        self.client.post(f"/garage/{GOLF}/consents/", {"action": "revoke", "consent_id": consent.pk})
+        consent.refresh_from_db()
+        self.assertIsNotNone(consent.revoked_at)
+        self.login("mechanic1")
+        self.assertContains(self.client.get(f"/exchange/view/{mech_req.pk}/"), "Доступ припинено")
+        _, again = self.ask(GOLF, "full_history")
+        self.assertEqual(again.status, DataRequest.Status.DENIED)
+        # 5. Перевірка якості: неякісний пакет відхилено
+        self.assertEqual(self.upload(GOLF, "invalid").status_code, 422)
+        # 6. Передача даних: інспектор бачить критичні точки з маскованим VIN, власник — свій звіт
+        self.login("inspector1")
+        _, insp_req = self.ask(GOLF, "report_summary", "Технічний контроль")
+        page = self.client.get(f"/exchange/view/{insp_req.pk}/").content.decode()
+        self.assertIn("WVW***********001", page)
+        self.assertNotIn(GOLF, page)
+        self.login("owner1")
+        self.assertEqual(self.client.get(f"/garage/{GOLF}/").status_code, 200)
+        # 7. Журнал аудиту містить події всіх кроків
+        self.login("dgadmin1")
+        page = self.client.get("/governance/audit/", {"page": 1})
+        actions = set(AuditEvent.objects.values_list("action", flat=True))
+        self.assertTrue({"login", "telemetry_upload", "quality_reject", "data_request", "access_denied",
+                         "consent_revoke", "report_view"} <= actions)
+        self.assertEqual(page.status_code, 200)
