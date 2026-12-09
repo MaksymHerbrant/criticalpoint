@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Мої авто — CriticalPoint{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Мої авто</h1>
+    <p class="muted">Результати техтестів ваших автомобілів і те, кому ви відкрили до них доступ.</p>
+  </div>
+</div>
+
+{% if vehicles %}
+  <ul class="vehicle-grid">
+    {% for vehicle in vehicles %}
+      <li class="card vehicle-card">
+        <h2 class="vehicle-card-title">{{ vehicle.make }} {{ vehicle.model }} <span class="muted">{{ vehicle.year }}</span></h2>
+        <span class="vin-plate"><span class="vin-plate-text">{{ vehicle.vin }}</span></span>
+
+        <dl class="meta vehicle-card-meta">
+          <div>
+            <dt>Останній тест</dt>
+            <dd>
+              {% if vehicle.last_test %}
+                {{ vehicle.last_test.started_at|date:"j E Y" }}
+              {% else %}
+                <span class="muted">Ще не тестувалося</span>
+              {% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt>Стан</dt>
+            <dd>
+              {% if vehicle.last_verdict %}
+                <span class="badge{% if vehicle.last_verdict.badge %} badge-{{ vehicle.last_verdict.badge }}{% endif %}">{{ vehicle.last_verdict.title }}</span>
+              {% else %}
+                <span class="muted">Немає даних</span>
+              {% endif %}
+            </dd>
+          </div>
+        </dl>
+        <p class="small muted">
+          {% if vehicle.active_consents %}Доступ відкрито організаціям: {{ vehicle.active_consents }}{% else %}Ви нікому не відкривали доступ до даних{% endif %}
+        </p>
+
+        <div class="actions">
+          {% if vehicle.last_test %}
+            <a class="btn btn-primary" href="{% url 'garage:report' vehicle.last_test.pk %}">Останній звіт</a>
+          {% endif %}
+          <a class="btn" href="{% url 'garage:vehicle_detail' vehicle.vin %}">Історія тестів</a>
+          <a class="btn" href="{% url 'garage:consents' vehicle.vin %}">Згоди</a>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="empty">
+    <h2>За вами ще не закріплено жодного авто</h2>
+    <p class="muted">Авто з’явиться тут, щойно адміністратор пов’яже його VIN з вашим обліковим записом.</p>
+  </div>
+{% endif %}
+{% endblock %}

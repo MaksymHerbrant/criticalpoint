@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ vehicle.make }} {{ vehicle.model }}: історія тестів — CriticalPoint{% endblock %}
+{% block content %}
+<a class="backlink" href="{% url 'garage:vehicle_list' %}">← Мої авто</a>
+
+<div class="page-head">
+  <div>
+    <h1>{{ vehicle.make }} {{ vehicle.model }}, {{ vehicle.year }}</h1>
+    <span class="vin-plate"><span class="vin-plate-text">{{ vehicle.vin }}</span></span>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn" href="{% url 'garage:consents' vehicle.vin %}">Керувати згодами</a>
+  </div>
+</div>
+
+<section class="section" aria-labelledby="tests-title">
+  <h2 id="tests-title">Історія тестів</h2>
+  {% if tests %}
+    <div class="card table-card">
+      <table class="table-data">
+        <thead>
+          <tr>
+            <th scope="col">Дата тесту</th>
+            <th scope="col">Станція</th>
+            <th scope="col">Результат</th>
+            <th scope="col" class="num">Критичних</th>
+            <th scope="col" class="num">Попереджень</th>
+            <th scope="col"><span class="visually-hidden">Дія</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for test in tests %}
+            <tr>
+              <td class="nowrap">{{ test.started_at|date:"j E Y, H:i" }}</td>
+              <td>{{ test.station.name }}</td>
+              <td><span class="badge{% if test.verdict.badge %} badge-{{ test.verdict.badge }}{% endif %}">{{ test.verdict.title }}</span></td>
+              <td class="num">{% if test.status == "rejected" %}—{% else %}{{ test.critical_count }}{% endif %}</td>
+              <td class="num">{% if test.status == "rejected" %}—{% else %}{{ test.warning_count }}{% endif %}</td>
+              <td class="nowrap"><a href="{% url 'garage:report' test.pk %}">Звіт №{{ test.pk }}</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty">
+      <p>Це авто ще не проходило тестів. Звіт з’явиться тут після першого візиту на тестову станцію.</p>
+    </div>
+  {% endif %}
+</section>
+
+<section class="section" aria-labelledby="access-title">
+  <h2 id="access-title">Хто бачить дані цього авто</h2>
+  <div class="card">
+    {% if active_consents %}
+      <ul class="plain-list">
+        {% for consent in active_consents %}
+          <li>
+            <strong>{{ consent.grantee.name }}</strong>: {{ consent.get_scope_display|lower }}, до {{ consent.expires_at|date:"j E Y" }}.
+            <span class="muted">Мета: {{ consent.purpose }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Ви нікому не надали згоди. Дані бачите лише ви і станція, яка проводила тест.</p>
+    {% endif %}
+    <p class="muted small">Контролюючий орган бачить лише критичні точки з частково прихованим VIN, без вашої згоди: це законна підстава техконтролю.</p>
+  </div>
+</section>
+{% endblock %}

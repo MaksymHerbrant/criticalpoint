@@ -5,4 +5,5 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("accounts.urls")),  # вхід, вихід, домашня сторінка за роллю
     path("", include("telemetry.urls")),
+    path("garage/", include("garage.urls")),
 ]
